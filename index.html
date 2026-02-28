@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>График смен</title>
+<style>
+  body { font-family: Arial; padding: 15px; margin:0; background: #f5f5f5; }
+  h2 { font-size: 1.2em; margin-bottom: 10px; }
+  select, input[type="date"] { font-size: 1em; padding: 8px; width: 100%; margin-bottom: 15px; }
+  .table-container { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 300px; background: #fff; }
+  th, td { border: 1px solid #999; padding: 10px; text-align: center; font-size: 1em; }
+  th { background: #eee; position: sticky; top: 0; z-index: 1; }
+  .Д { background-color: #c6efce; font-weight: bold; }
+  .Н { background-color: #cfe2f3; font-weight: bold; }
+  .В { background-color: #e7e6e6; font-weight: bold; }
+  @media (max-width: 480px) {
+    th, td { padding: 8px; font-size: 0.9em; }
+  }
+</style>
+</head>
+<body>
+
+<h2>Выберите сотрудника:</h2>
+<select id="employee"></select>
+
+<h2>Начало недели:</h2>
+<input type="date" id="weekStart">
+
+<div class="table-container">
+  <table id="weekTable">
+    <thead>
+      <tr><th>Дата</th><th>Смена</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<script>
+const sheetId = "1KNrG9iDwebQ3RAw9eZ3dyiQJVDfe47ZHsl88DTzRG-Y";
+const apiKey = "AIzaSyA2v1_wC1njQHWLi71Lhtw4djYWs-85YoY";
+const range = "Лист1!A1:AF8";
+
+let allData = [];
+
+fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}?key=${apiKey}`)
+  .then(res => res.json())
+  .then(data => {
+    allData = data.values;
+    populateEmployeeSelect();
+  });
+
+function populateEmployeeSelect() {
+  const select = document.getElementById("employee");
+  const employees = allData.slice(2).map(row => row[0]);
+  employees.forEach(name => {
+    const option = document.createElement("option");
+    option.value = name;
+    option.textContent = name;
+    select.appendChild(option);
+  });
+  // по умолчанию первый сотрудник
+  showWeek(employees[0]);
+}
+
+// обработка выбора сотрудника
+document.getElementById("employee").addEventListener("change", e => {
+  showWeek(e.target.value);
+});
+
+// обработка выбора даты начала недели
+document.getElementById("weekStart").addEventListener("change", e => {
+  const emp = document.getElementById("employee").value;
+  showWeek(emp);
+});
+
+function showWeek(name) {
+  const tbody = document.querySelector("#weekTable tbody");
+  tbody.innerHTML = "";
+  const employeeRow = allData.slice(2).find(r => r[0] === name);
+  if (!employeeRow) return;
+
+  const dates = allData[0].slice(1);
+  let startDateInput = document.getElementById("weekStart").value;
+  let startDate = startDateInput ? new Date(startDateInput) : new Date();
+
+  // отображаем 7 дней от выбранной даты
+  const weekDates = dates.filter(d => new Date(d) >= startDate).slice(0,7);
+
+  weekDates.forEach(d => {
+    const colIndex = dates.indexOf(d) + 1;
+    const shift = employeeRow[colIndex] || "";
+    const tr = document.createElement("tr");
+    const tdDate = document.createElement("td");
+    tdDate.textContent = new Date(d).toLocaleDateString("ru-RU", { weekday: 'short', day:'numeric', month:'numeric' });
+    const tdShift = document.createElement("td");
+    tdShift.textContent = shift;
+    tdShift.className = shift;
+    tr.appendChild(tdDate);
+    tr.appendChild(tdShift);
+    tbody.appendChild(tr);
+  });
+}
+</script>
+
+</body>
+</html>
